@@ -1,0 +1,24 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Video generation experiment - network, SSM-only role, model volume (us-east-2a)
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties: {CidrBlock: 10.77.0.0/24, EnableDnsSupport: true, EnableDnsHostnames: true, Tags: [{Key: Name, Value: videogen}]}
+  Igw: {Type: AWS::EC2::InternetGateway}
+  IgwAttach: {Type: AWS::EC2::VPCGatewayAttachment, Properties: {VpcId: !Ref Vpc, InternetGatewayId: !Ref Igw}}
+  Subnet:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.77.0.0/25, AvailabilityZone: us-east-2a, MapPublicIpOnLaunch: true}
+  Rt: {Type: AWS::EC2::RouteTable, Properties: {VpcId: !Ref Vpc}}
+  DefaultRoute: {Type: AWS::EC2::Route, DependsOn: IgwAttach, Properties: {RouteTableId: !Ref Rt, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref Igw}}
+  RtAssoc: {Type: AWS::EC2::SubnetRouteTableAssociation, Properties: {RouteTableId: !Ref Rt, SubnetId: !Ref Subnet}}
+  Sg:
+    Type: AWS::EC2::SecurityGroup
+    Properties: {GroupDescription: videogen no inbound, VpcId: !Ref Vpc}
+  Data:
+    Type: AWS::EC2::Volume
+    Properties: {AvailabilityZone: us-east-2a, Size: 300, VolumeType: gp3, Iops: 6000, Throughput: 500, Encrypted: true, Tags: [{Key: Name, Value: videogen-models}]}
+Outputs:
+  SubnetId: {Value: !Ref Subnet}
+  SgId: {Value: !Ref Sg}
+  VolumeId: {Value: !Ref Data}
